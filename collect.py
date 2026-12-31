@@ -1,0 +1,175 @@
+"""Collect company headlines from GDELT's free 15-minute files into site/data.
+
+Usage: python collect.py [--days N] [--until YYYY-MM-DD] [--every MINUTES]
+A day already saved is kept and merged, so running again is safe.
+"""
+import argparse, collections, concurrent.futures as cf, datetime as dt, html, io, json, pathlib, re, sys, time
+import urllib.error, urllib.request, zipfile
+
+ROOT = pathlib.Path(__file__).parent
+DATA = ROOT / "site" / "data"
+BASE = "https://storage.googleapis.com/data.gdeltproject.org/gdeltv2/"
+KEEP_DAYS, PER_DAY, PER_SITE = 180, 8, 2
+TITLE = re.compile(r"<PAGE_TITLE>(.*?)</PAGE_TITLE>")
+MONEY = re.compile(r"\b(shares?|stocks?|aktie\w*|acciones|a[cç][oõ]es|earnings|profits?|revenue|sales|investors?|nasdaq|market cap|dividend|"
+                   r"forecast|guidance|analysts?|upgrade[sd]?|downgrade[sd]?|price target|merger|acqui\w+|deal|stake|lawsuit|sues?|sued|fined?|antitrust|probe|"
+                   r"recall\w*|tariffs?|layoffs?|cuts?|billion|bn|ceo|chips?|plant|factory|strike|ipo|bid)\b", re.I)
+NOISE = re.compile(r"\b(best deals?|deals? (on|under|of)|discount|coupon|cupom|gift cards?|% off|how to (watch|use|get)|review|hands[- ]on|wallpaper|"
+                   r"horoscope|recipe|giveaway|promo\w*|buoni|earbuds?|headphones|\$\d+ off|days sale|end sale|class action|deadline|"
+                   r"law (firm|offices?)|llp|lead plaintiff|levi & korsinsky|counsel|(investors?|shareholders?) of lead|investors? (alert|notice)|securities (lawsuit|fraud)|shareholder alert|black friday|for sale|tv shows?|movies? to|crash(es)? (on|into)|obituar\w+|near me|"
+                   r"(purchases?|purchased|sells?|sold|buys?|acquires?|trims?|boosts?|position|stake|holdings?).{0,40}\b(shares of|position in|holdings in|stake in))\b", re.I)
+
+
+def load_companies():
+    out = []
+    for c in json.loads((ROOT / "companies.json").read_text("utf8")):
+        p = c["match"]
+        # all-lowercase patterns ignore case; patterns with capitals are exact
+        c["re"] = re.compile(r"(?<![\w-])(?:%s)(?![\w])" % p, re.I if p == p.lower() else 0)
+        out.append(c)
+    return out
+
+
+def score(title, themes, strict):
+    """0 = drop. Higher = more likely to be about the company as a business."""
+    if NOISE.search(title):
+        return 0
+    s = 1 + 2 * bool(MONEY.search(title)) + ("ECON_STOCKMARKET" in themes)
+    return s if s >= (3 if strict else 2) else 0
+
+
+def clean(raw):
+    title = re.sub(r"\s+", " ", html.unescape(html.unescape(raw))).strip()
+    try:  # some sites arrive double-encoded, such as "BÃ¶rse"
+        return title.encode("latin-1").decode("utf8")
+    except UnicodeError:
+        return title
+
+
+def parse(text, companies):
+    """Yield (company id, item) for each matching article row."""
+    for line in text.splitlines():
+        m = TITLE.search(line)
+        if not m:
+            continue
+        title = clean(m[1])
+        hits = [c for c in companies if c["re"].search(title)]
+        if not hits or len(title) < 15:
+            continue
+        f = line.split("\t")
+        if len(f) < 8 or not f[4].startswith(("http://", "https://")):
+            continue
+        for c in hits[:3]:
+            s = score(title, f[7], c.get("strict"))
+            if s:
+                # a headline that names the company early is more likely about it
+                n = s * 100 - min(c["re"].search(title).start(), 99)
+                yield c["id"], {"t": title[:220], "u": f[4], "s": f[3], "at": f[1][8:12], "n": n}
+
+
+def key(title):
+    return re.sub(r"\W+", "", re.split(r" [|–—-] ", title)[0].lower())[:60]
+
+
+def stories(items):
+    """How many different headlines there are."""
+    return len({key(i["t"]) for i in items})
+
+
+def pick(items):
+    """Best items for one day: one per story, at most PER_SITE per site."""
+    seen, sites, out = set(), collections.Counter(), []
+    for i in sorted(items, key=lambda i: (-i["n"], i["at"], i["u"])):
+        k = key(i["t"])
+        if k in seen or i["u"] in seen or sites[i["s"]] >= PER_SITE:
+            continue
+        seen |= {k, i["u"]}
+        sites[i["s"]] += 1
+        out.append(i)
+        if len(out) == PER_DAY:
+            break
+    return out
+
+
+def fetch(name):
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(BASE + name, timeout=60) as r:
+                z = zipfile.ZipFile(io.BytesIO(r.read()))
+                return z.read(z.namelist()[0]).decode("utf8", "replace")
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return ""
+        except Exception:
+            pass
+        time.sleep(2 * (attempt + 1))
+    return None
+
+
+def work(name):
+    text = fetch(name)
+    return None if text is None else list(parse(text, load_companies()))
+
+
+def collect_day(day, every, pool):
+    now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
+    start = dt.datetime.combine(day, dt.time())
+    slots = [start + dt.timedelta(minutes=m) for m in range(0, 1440, every)]
+    names = [f"{s:%Y%m%d%H%M%S}{k}.gkg.csv.zip" for s in slots if s < now for k in ("", ".translation")]
+    found, failed = collections.defaultdict(list), 0
+    for r in pool.map(work, names):
+        if r is None:
+            failed += 1
+            continue
+        for cid, item in r:
+            found[cid].append(item)
+    return found, failed, len(names)
+
+
+def save(day, found):
+    DATA.mkdir(parents=True, exist_ok=True)
+    oldest = (day - dt.timedelta(days=KEEP_DAYS)).isoformat()
+    for c in load_companies():
+        p = DATA / f"{c['id']}.json"
+        d = json.loads(p.read_text("utf8")) if p.exists() else {}
+        new, old = found.get(c["id"], []), d.get(day.isoformat(), {"c": 0, "i": []})
+        merged = pick(new + old["i"])
+        if merged:
+            # c = headlines seen that day, i = the ones shown
+            d[day.isoformat()] = {"c": max(old["c"], stories(new)), "i": merged}
+        d = {k: d[k] for k in sorted(d) if k >= oldest}
+        p.write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")), "utf8")
+
+
+def write_index():
+    days = sorted({k for p in DATA.glob("*.json") if p.name != "index.json" for k in json.loads(p.read_text("utf8"))})
+    keep = ("id", "name", "symbol", "country")
+    (DATA / "index.json").write_text(json.dumps({
+        "updated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "first": days[0] if days else None, "last": days[-1] if days else None,
+        "companies": [{k: c[k] for k in keep} for c in load_companies()]}, ensure_ascii=False), "utf8")
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument("--days", type=int, default=2)
+    a.add_argument("--until", type=dt.date.fromisoformat, default=dt.datetime.now(dt.timezone.utc).date())
+    a.add_argument("--every", type=int, default=15)
+    a.add_argument("--jobs", type=int, default=6)
+    o = a.parse_args()
+    bad = 0
+    with cf.ProcessPoolExecutor(o.jobs) as pool:
+        for n in range(o.days - 1, -1, -1):
+            day = o.until - dt.timedelta(days=n)
+            t = time.time()
+            found, failed, total = collect_day(day, o.every, pool)
+            print(day, f"files {total - failed}/{total}, matches {sum(map(len, found.values()))}, {time.time() - t:.0f}s", flush=True)
+            if failed > total / 2:
+                bad += 1
+                continue
+            save(day, found)
+    write_index()
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()

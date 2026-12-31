@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>News from any price day</title>
+<meta name="description" content="Pick a company, pick a day, and see the news from that day under its price chart.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%2317233f'/><path d='M3 12V8h2v4zm4 0V4h2v8zm4 0V6h2v6z' fill='%23ffd83d'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1 data-t="title"></h1>
+  <div class="lang" role="group" aria-label="Language / ภาษา">
+    <button type="button" data-lang="th" lang="th">ไทย</button><button type="button" data-lang="en" lang="en">English</button>
+  </div>
+</header>
+<main>
+  <div class="search">
+    <label for="q" data-t="search"></label>
+    <input id="q" type="text" role="combobox" autocomplete="off" spellcheck="false" aria-expanded="false" aria-controls="list" aria-autocomplete="list">
+    <ul id="list" role="listbox" hidden></ul>
+  </div>
+  <section aria-labelledby="name">
+    <h2 id="name"></h2>
+    <div id="chart"></div>
+    <p class="note" data-t="delayed"></p>
+  </section>
+  <section aria-labelledby="pick">
+    <h2 id="pick" data-t="pick"></h2>
+    <p class="note" data-t="bars"></p>
+    <div id="days"></div>
+  </section>
+  <section aria-labelledby="day" aria-live="polite">
+    <h2 id="day"></h2>
+    <ol id="news"></ol>
+    <p class="note" data-t="cause"></p>
+  </section>
+</main>
+<footer>
+  <p data-t="credit"></p>
+  <p id="updated"></p>
+</footer>
+<noscript>This page needs JavaScript.</noscript>
+<script src="app.js"></script>
+</body>
+</html>

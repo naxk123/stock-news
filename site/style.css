@@ -1,0 +1,52 @@
+@font-face{font-family:Bai;font-weight:400;font-display:swap;src:url(fonts/bai-jamjuree-latin-400-normal.woff2)}
+@font-face{font-family:Bai;font-weight:600;font-display:swap;src:url(fonts/bai-jamjuree-latin-600-normal.woff2)}
+@font-face{font-family:Bai;font-weight:400;font-display:swap;src:url(fonts/bai-jamjuree-latin-ext-400-normal.woff2);unicode-range:U+100-2BA,U+1E00-1E9F,U+20A0-20C0}
+@font-face{font-family:Bai;font-weight:600;font-display:swap;src:url(fonts/bai-jamjuree-latin-ext-600-normal.woff2);unicode-range:U+100-2BA,U+1E00-1E9F,U+20A0-20C0}
+@font-face{font-family:Bai;font-weight:400;font-display:swap;src:url(fonts/bai-jamjuree-vietnamese-400-normal.woff2);unicode-range:U+102-103,U+110-111,U+1A0-1A1,U+1AF-1B0,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:Bai;font-weight:600;font-display:swap;src:url(fonts/bai-jamjuree-vietnamese-600-normal.woff2);unicode-range:U+102-103,U+110-111,U+1A0-1A1,U+1AF-1B0,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:Bai;font-weight:400;font-display:swap;src:url(fonts/bai-jamjuree-thai-400-normal.woff2);unicode-range:U+E01-E5B,U+200C-200D,U+25CC}
+@font-face{font-family:Bai;font-weight:600;font-display:swap;src:url(fonts/bai-jamjuree-thai-600-normal.woff2);unicode-range:U+E01-E5B,U+200C-200D,U+25CC}
+:root{--ink:#17233f;--soft:#52607d;--ground:#e6ecf5;--sheet:#fff;--bar:#3c63d6;--mark:#ffd83d;--line:#c5d0e2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 1rem/1.55 Bai,system-ui,sans-serif}
+header,main,footer{max-width:66rem;margin:0 auto;padding-inline:clamp(1rem,4vw,2rem)}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:1.5rem;padding-top:clamp(1rem,4vw,2.5rem)}
+h1{font-size:clamp(1.75rem,5.5vw,3.1rem);line-height:1.15;font-weight:600;margin:0;max-width:17ch;text-wrap:balance;letter-spacing:-.015em}
+:lang(th) h1{line-height:1.35;letter-spacing:0;max-width:20ch}
+h2{font-size:1.3rem;line-height:1.35;font-weight:600;margin:0}
+section{margin-top:2rem}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--bar);outline-offset:2px}
+.note,footer{color:var(--soft);font-size:.9rem}
+.note{margin:.25rem 0 0;max-width:65ch}
+.lang{display:flex;flex:none;background:var(--sheet);border-radius:.5rem}
+.lang button{border:0;background:none;min-height:2.75rem;padding:0 .8rem;border-radius:.5rem;cursor:pointer}
+.lang [aria-pressed=true]{background:var(--ink);color:#fff}
+.search{position:relative;margin-top:1.5rem;max-width:32rem}
+.search label{display:block;margin-bottom:.3rem}
+.search input{width:100%;height:3.25rem;padding:0 1rem;font-size:1.1rem;background:var(--sheet);border:2px solid var(--ink);border-radius:.5rem}
+#list{position:absolute;z-index:5;inset:100% 0 auto;margin:.25rem 0 0;padding:.25rem;list-style:none;background:var(--sheet);border:2px solid var(--ink);border-radius:.5rem;max-height:19rem;overflow:auto}
+#list li{display:flex;justify-content:space-between;gap:1rem;padding:.55rem .75rem;border-radius:.3rem}
+#list li[role=option]{cursor:pointer}
+#list li span{color:var(--soft)}
+#list [aria-selected=true],#list li[role=option]:hover{background:var(--ground)}
+#chart{height:clamp(20rem,48vw,27rem);margin-top:.75rem;background:var(--sheet);border-radius:.5rem;overflow:hidden}
+#chart .tradingview-widget-container{height:100%}
+#days{display:flex;overflow-x:auto;margin-top:.75rem;padding:.25rem .25rem .5rem;scrollbar-color:var(--bar) transparent}
+#days button{flex:1 0 2.75rem;display:grid;grid-template-rows:1.4rem 4.5rem auto;border:0;border-bottom:2px solid var(--line);background:none;padding:0 0 .4rem;cursor:pointer;text-align:center;line-height:1.25;border-radius:.3rem .3rem 0 0}
+#days .mo{font-size:.85rem;white-space:nowrap;text-align:left;padding-left:.35rem}
+#days .bar{align-self:end;justify-self:center;width:1.1rem;background:var(--bar);border-radius:2px 2px 0 0}
+#days .wd{display:block;font-size:.8rem;color:var(--soft)}
+#days button:not([aria-pressed=true]):hover{background:#f4f7fc}
+#days [aria-pressed=true]{background:var(--mark);border-color:var(--ink)}
+#days [aria-pressed=true] .bar{background:var(--ink)}
+#days [aria-pressed=true] .wd{color:var(--ink)}
+#day{display:inline;background:linear-gradient(transparent 55%,var(--mark) 55%)}
+#news{list-style:none;margin:.9rem 0 1rem;padding:0;max-width:46rem}
+#news li{padding:.7rem 0;border-bottom:1px solid var(--line)}
+#news a{color:inherit;font-size:1.1rem;line-height:1.4;text-decoration-color:var(--bar);text-underline-offset:.2em;overflow-wrap:anywhere}
+#news a:hover{color:var(--bar)}
+#news small{display:block;color:var(--soft);font-size:.9rem;margin-top:.15rem}
+footer{padding-block:2.5rem}
+footer p{margin:.25rem 0;max-width:65ch}
+@media (max-width:26rem){header{gap:.75rem}.lang button{padding:0 .6rem}}
