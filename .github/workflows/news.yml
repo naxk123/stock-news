@@ -20,6 +20,8 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: main # so a re-run starts from the newest saved news
       - run: python3 -m unittest tests.test_collect
       - run: python3 collect.py --days 2 --jobs 4
       - name: Save news
