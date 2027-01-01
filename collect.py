@@ -1,5 +1,8 @@
 """Collect company headlines from GDELT's free 15-minute files into site/data.
 
+site/data/<id>.json          {day: number of headlines}
+site/data/<id>/<month>.json  {day: [headlines]}
+
 Usage: python collect.py [--days N] [--until YYYY-MM-DD] [--every MINUTES]
 A day already saved is kept and merged, so running again is safe.
 """
@@ -9,7 +12,7 @@ import urllib.error, urllib.request, zipfile
 ROOT = pathlib.Path(__file__).parent
 DATA = ROOT / "site" / "data"
 BASE = "https://storage.googleapis.com/data.gdeltproject.org/gdeltv2/"
-KEEP_DAYS, PER_DAY, PER_SITE = 180, 8, 2
+KEEP_DAYS, PER_DAY, PER_SITE = 400, 20, 3
 TITLE = re.compile(r"<PAGE_TITLE>(.*?)</PAGE_TITLE>")
 MONEY = re.compile(r"\b(shares?|stocks?|aktie\w*|acciones|a[cç][oõ]es|earnings|profits?|revenue|sales|investors?|nasdaq|market cap|dividend|"
                    r"forecast|guidance|analysts?|upgrade[sd]?|downgrade[sd]?|price target|merger|acqui\w+|deal|stake|lawsuit|sues?|sued|fined?|antitrust|probe|"
@@ -48,11 +51,14 @@ def clean(raw):
 
 def parse(text, companies):
     """Yield (company id, item) for each matching article row."""
+    maybe = re.compile("|".join("(?:%s)" % c["match"] for c in companies), re.I)
     for line in text.splitlines():
         m = TITLE.search(line)
         if not m:
             continue
         title = clean(m[1])
+        if not maybe.search(title):
+            continue
         hits = [c for c in companies if c["re"].search(title)]
         if not hits or len(title) < 15:
             continue
@@ -126,27 +132,41 @@ def collect_day(day, every, pool):
     return found, failed, len(names)
 
 
+def read(path):
+    return json.loads(path.read_text("utf8")) if path.exists() else {}
+
+
+def write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True), "utf8")
+
+
 def save(day, found):
-    DATA.mkdir(parents=True, exist_ok=True)
-    oldest = (day - dt.timedelta(days=KEEP_DAYS)).isoformat()
+    day, oldest = day.isoformat(), (day - dt.timedelta(days=KEEP_DAYS)).isoformat()
     for c in load_companies():
-        p = DATA / f"{c['id']}.json"
-        d = json.loads(p.read_text("utf8")) if p.exists() else {}
-        new, old = found.get(c["id"], []), d.get(day.isoformat(), {"c": 0, "i": []})
-        merged = pick(new + old["i"])
-        if merged:
-            # c = headlines seen that day, i = the ones shown
-            d[day.isoformat()] = {"c": max(old["c"], stories(new)), "i": merged}
-        d = {k: d[k] for k in sorted(d) if k >= oldest}
-        p.write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")), "utf8")
+        new = found.get(c["id"], [])
+        counts, month = DATA / f"{c['id']}.json", DATA / c["id"] / f"{day[:7]}.json"
+        if new:
+            d = read(month)
+            d[day] = pick(new + d.get(day, []))
+            write(month, d)
+        n = read(counts)
+        if new:
+            n[day] = max(n.get(day, 0), stories(new))
+        write(counts, {k: v for k, v in n.items() if k >= oldest})
 
 
 def write_index():
-    days = sorted({k for p in DATA.glob("*.json") if p.name != "index.json" for k in json.loads(p.read_text("utf8"))})
-    keep = ("id", "name", "symbol", "country")
-    (DATA / "index.json").write_text(json.dumps({
+    """Also deletes months older than KEEP_DAYS."""
+    companies = load_companies()
+    days = sorted({k for c in companies for k in read(DATA / f"{c['id']}.json")})
+    for p in DATA.glob("*/*.json"):
+        if days and p.stem < (dt.date.fromisoformat(days[-1]) - dt.timedelta(days=KEEP_DAYS)).isoformat()[:7]:
+            p.unlink()
+    keep = ("id", "name", "symbol", "country", "axis", "cal")
+    write(DATA / "index.json", {
         "updated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "first": days[0] if days else None, "last": days[-1] if days else None,
-        "companies": [{k: c[k] for k in keep} for c in load_companies()]}, ensure_ascii=False), "utf8")
+        "companies": [{k: c[k] for k in keep if k in c} for c in companies]})
 
 
 def main():

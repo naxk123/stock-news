@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>News from any price day</title>
-<meta name="description" content="Pick a company, pick a day, and see the news from that day under its price chart.">
+<title>Stock news by time</title>
+<meta name="description" content="Tap a price graph and see the news from that time.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%2317233f'/><path d='M3 12V8h2v4zm4 0V4h2v8zm4 0V6h2v6z' fill='%23ffd83d'/></svg>">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -22,19 +22,21 @@
     <ul id="list" role="listbox" hidden></ul>
   </div>
   <section aria-labelledby="name">
-    <h2 id="name"></h2>
-    <div id="chart"></div>
+    <div class="top"><h2 id="name"></h2><div id="ranges" role="group"></div></div>
+    <p class="note" id="how"></p>
+    <div id="chart"><div id="box"></div><div id="hit" role="slider" tabindex="0"><i id="line" hidden></i><b id="tip" hidden></b></div></div>
     <p class="note" data-t="delayed"></p>
-  </section>
-  <section aria-labelledby="pick">
-    <h2 id="pick" data-t="pick"></h2>
-    <p class="note" data-t="bars"></p>
-    <div id="days"></div>
   </section>
   <section aria-labelledby="day" aria-live="polite">
     <h2 id="day"></h2>
+    <p class="note" id="span"></p>
     <ol id="news"></ol>
     <p class="note" data-t="cause"></p>
+  </section>
+  <section aria-labelledby="pick">
+    <h2 id="pick"></h2>
+    <p class="note" id="bars"></p>
+    <div id="days"></div>
   </section>
 </main>
 <footer>

@@ -45,18 +45,22 @@ class T(unittest.TestCase):
     def test_pick_removes_copies(self):
         i = lambda t, s, u: {"t": t, "u": u, "s": s, "at": "0900", "n": 3}
         out = collect.pick([i("Tesla falls hard today | X", "x", "1"), i("Tesla falls hard today - Y", "y", "2"), *[i(f"Story {n} here", "z", f"z{n}") for n in range(5)]])
-        self.assertEqual(len(out), 3)
+        self.assertEqual(len(out), 1 + collect.PER_SITE)
 
-    def test_save_twice_is_same(self):
+    def test_save_twice_is_same_and_keeps_old_items(self):
         with tempfile.TemporaryDirectory() as d:
             old, collect.DATA = collect.DATA, pathlib.Path(d)
             try:
-                f = {"tesla": [{"t": "Tesla stock falls today", "u": "https://a.com", "s": "a.com", "at": "0900", "n": 4}]}
-                collect.save(dt.date(2026, 12, 30), f)
-                one = (collect.DATA / "tesla.json").read_text()
-                collect.save(dt.date(2026, 12, 30), f)
-                self.assertEqual(one, (collect.DATA / "tesla.json").read_text())
-                self.assertEqual(json.loads(one)["2026-12-30"]["c"], 1)
+                item = lambda t: {"t": t, "u": "https://a.com/" + t, "s": "a.com", "at": "0900", "n": 400}
+                day = dt.date(2026, 12, 30)
+                collect.save(day, {"tesla": [item("Tesla stock falls today"), item("Tesla opens plant")]})
+                files = lambda: {str(p): p.read_text() for p in collect.DATA.rglob("*.json")}
+                one = files()
+                collect.save(day, {"tesla": [item("Tesla stock falls today"), item("Tesla opens plant")]})
+                self.assertEqual(one, files())
+                collect.save(day, {"tesla": [item("Tesla hires")]})
+                self.assertEqual(len(json.loads((collect.DATA / "tesla" / "2026-12.json").read_text())["2026-12-30"]), 3)
+                self.assertEqual(json.loads((collect.DATA / "tesla.json").read_text()), {"2026-12-30": 2})
             finally:
                 collect.DATA = old
 
