@@ -54,7 +54,7 @@ function chart() {
     symbols: [[company.name, `${company.symbol}|${range.toUpperCase()}`]], chartOnly: false, autosize: true, showVolume: false, showMA: false, hideDateRanges: true, hideMarketStatus: false,
     hideSymbolLogo: false, scalePosition: "right", scaleMode: "Normal", fontSize: "12", noTimeScale: false, valuesTracking: "1", changeMode: "price-and-percent",
     chartType: "area", lineWidth: 3, lineType: 0, dateRanges: [`${range}|${step}`], backgroundColor: "rgba(0, 0, 0, 0)",
-    gridLineColor: d ? "rgba(160, 190, 230, 0.1)" : "rgba(20, 50, 100, 0.1)", fontColor: d ? "rgb(186, 205, 234)" : "rgb(50, 72, 106)", widgetFontColor: d ? "rgb(236, 242, 252)" : "rgb(14, 31, 63)",
+    gridLineColor: d ? "rgba(160, 190, 230, 0.1)" : "rgba(20, 50, 100, 0.1)", fontColor: d ? "rgb(210, 222, 243)" : "rgb(50, 72, 106)", widgetFontColor: d ? "rgb(236, 242, 252)" : "rgb(14, 31, 63)",
   });
 }
 
@@ -281,7 +281,7 @@ function stars() {
 
 /* ---------- play: the searchlight walks through the range and shows the best headline of each stop ---------- */
 function stop() { if (!film) return; film = null; $("play").setAttribute("aria-pressed", "false"); $("play").lastElementChild.textContent = t().play; peek(-1); aim(); draw(); }
-const wait = (ms, each) => new Promise(done => { const from = performance.now(), go = now => { if (!film) return done(); const p = Math.min(1, (now - from) / ms); each(p); if (p < 1) requestAnimationFrame(go); else done(); }; requestAnimationFrame(go); });
+const wait = (ms, each) => new Promise(done => { const mine = film, from = performance.now(), go = now => { if (film !== mine) return done(); const p = Math.min(1, (now - from) / ms); each(p); if (p < 1) requestAnimationFrame(go); else done(); }; requestAnimationFrame(go); });
 $("play").onclick = async () => {
   if (film) return stop();
   const me = film = { at: 0 }, used = new Set(), n = bars.length, stops = Math.min(n, 18);
@@ -297,7 +297,7 @@ $("play").onclick = async () => {
       aim(calm.matches ? top : i, false); if (item) peek(top, item, label(bars[top])); else $("peek").hidden = true;
     });
   }
-  if (film === me) { film = null; stop.call(); $("play").setAttribute("aria-pressed", "false"); $("play").lastElementChild.textContent = t().play; peek(-1); pickBar(n - 1); }
+  if (film === me) { stop(); pickBar(n - 1); }
 };
 
 /* ---------- a year of news: one window for each day ---------- */
@@ -354,7 +354,7 @@ function facts() {
   $("tabs").replaceChildren(...Object.entries(t().tabs).filter(([k]) => !plain || k === "gauge").map(([k, name]) => { const b = el("button", "", name); b.type = "button"; b.setAttribute("aria-pressed", k === fact); b.onclick = () => { fact = k; facts(); }; return b; }));
   $("factnote").textContent = fact === "gauge" ? t().gaugenote : "";
   $("facts").dataset.kind = fact;
-  soon($("about"), () => tv($("facts"), { profile: "symbol-profile", numbers: "financials", gauge: "technical-analysis" }[fact], { symbol: company.symbol, displayMode: fact === "gauge" ? "single" : "adaptive", interval: "1D", showIntervalTabs: true }));
+  soon($("about"), () => tv($("facts"), { profile: "symbol-profile", numbers: "financials", gauge: "technical-analysis" }[fact], { symbol: company.symbol, displayMode: fact === "gauge" ? "single" : $("facts").clientWidth > 600 ? "regular" : "adaptive", interval: "1D", showIntervalTabs: true }));
 }
 // run when the part comes near the screen, so a phone does not load what nobody sees
 const waiting = new Map(), watch = new IntersectionObserver(list => { for (const e of list) if (e.isIntersecting && waiting.has(e.target)) { const f = waiting.get(e.target); waiting.delete(e.target); watch.unobserve(e.target); f(); } }, { rootMargin: "300px" });
@@ -395,12 +395,12 @@ async function start(ms) {
   if (range === "1d" && DAILY.includes(company.cal)) range = "5d";
   bars = makeBars(sessions, range, company.cal, Date.now(), company.since, late(company.id));
   rangeButtons(); chart(); place(); clock();
-  const ready = build(), mine = company, r = range, first = bars[0], last = bars[bars.length - 1];
+  const ready = build(), mine = company, r = range, was = turn, first = bars[0], last = bars[bars.length - 1];
   if (ms === undefined) return;
   if (first && ms >= first.t - DAY && ms <= last.t + DAY) return pickBar(nearest(ms));
   if (!first) return choose({ at: Date.parse(index.last) + DAY / 2, from: Date.parse(index.last), to: Date.parse(index.last) + DAY - 1 });
   // first view: the busiest of the newest points, so there is news to read
-  await ready; if (mine !== company || r !== range) return;
+  await ready; if (mine !== company || r !== range || was !== turn) return; // the reader already picked a time
   let i = bars.length - 1; for (let k = i; k >= (first.day ? bars.length - 6 : 0); k--) if (cols[k] > cols[i]) i = k;
   pickBar(i);
 }
@@ -484,7 +484,8 @@ function show(view) {
   if (view === "saved" || view === "city" || (view === "market" && made.market !== key)) { PAGES[view](); made[view] = key; }
 }
 function route() {
-  const [a, b, c] = decodeURIComponent(location.hash.slice(1)).split("/"), view = VIEWS.includes(a) ? a : "news", was = document.body.dataset.view;
+  let to = ""; try { to = decodeURIComponent(location.hash.slice(1)); } catch {}
+  const [a, b, c] = to.split("/"), view = VIEWS.includes(a) ? a : "news", was = document.body.dataset.view;
   show(view);
   if (view === "news" && !(company && a === company.id && was !== "news" && !b)) open(a, b, c);
   if (was && was !== view) scrollTo(0, 0);

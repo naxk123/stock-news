@@ -91,7 +91,7 @@ function settle(p) { const e = 1 - (1 - p) ** 3; for (const b of boxes) { b.h = 
 const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
 function view(aspect) {
   // tall screens: a little further back, steeper, and the city sits under the words
-  const tall = aspect < 1, lift = tall ? .3 : .06, f = 1 / Math.tan(.33), n = 1, r = 260, far = cam.far * (tall ? Math.sqrt(1.5 / aspect) : 1), tip = Math.min(1.4, cam.pitch + (tall ? .14 : 0)), cy = Math.cos(tip), sy = Math.sin(tip), eye = [cam.x + Math.sin(cam.yaw) * cy * far, cam.y + sy * far, cam.z + Math.cos(cam.yaw) * cy * far];
+  const tall = aspect < 1, lift = clamp(.3 - .59 * (aspect - .65), .06, .3), f = 1 / Math.tan(.33), n = 1, r = 260, far = cam.far * (tall ? Math.sqrt(1.5 / aspect) : 1), tip = Math.min(1.4, cam.pitch + (tall ? .14 : 0)), cy = Math.cos(tip), sy = Math.sin(tip), eye = [cam.x + Math.sin(cam.yaw) * cy * far, cam.y + sy * far, cam.z + Math.cos(cam.yaw) * cy * far];
   const z = [Math.sin(cam.yaw) * cy, sy, Math.cos(cam.yaw) * cy], x = [Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)], y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
   const dot = a => -(a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2]);
   const look = [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, dot(x), dot(y), dot(z), 1], lens = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, lift, (r + n) / (n - r), -1, 0, 0, 2 * r * n / (n - r), 0];
@@ -141,9 +141,10 @@ function rows() {
   const all = [...plates.map(p => row(p)), ...boxes.flatMap(b => (b.h > 2.4 ? [row(b, b.h * .84), row(b, b.h, .62)] : [row(b)]))].flat(); // tall ones get a narrower top
   still = all.length; data = new Float32Array(still + 8 * (cars.length + 1)); data.set(all); stale = false;
 }
+const away = () => $("v-city").hidden || document.hidden || $("town").getBoundingClientRect().bottom < 0; // nobody sees it: save the battery
 function frame(time) {
-  if ($("v-city").hidden || document.hidden) { running = false; return; }
-  const c = $("town"), W = c.clientWidth, H = c.clientHeight, r = Math.min(devicePixelRatio || 1, 2), step = Math.min(.05, (time - (frame.last || time)) / 1000); frame.last = time;
+  const c = $("town"); if (away()) { running = false; return; }
+  const W = c.clientWidth, H = c.clientHeight, r = Math.min(devicePixelRatio || 1, 2), step = Math.min(.05, (time - (frame.last || time)) / 1000); frame.last = time;
   if (c.width !== Math.round(W * r) || c.height !== Math.round(H * r)) { c.width = Math.round(W * r); c.height = Math.round(H * r); }
   if (!touched && !calm.matches) goal.yaw += step * .05;
   const pull = calm.matches ? 1 : 1 - Math.exp(-step * 5); for (const k in cam) cam[k] += (goal[k] - cam[k]) * pull;
@@ -220,10 +221,10 @@ function hands() {
   const up = e => { if (down.delete(e.pointerId) && moved <= 6 && e.type === "pointerup") choose(pick(...spot(e))); gap = 0; };
   c.onpointerup = up; c.onpointercancel = up; c.onpointerleave = () => light(null);
   c.onwheel = e => { e.preventDefault(); touched = true; goal.far = clamp(goal.far * Math.exp(e.deltaY * .0012), 14, 62); };
-  document.addEventListener("visibilitychange", wake);
+  document.addEventListener("visibilitychange", wake); addEventListener("scroll", wake, { passive: true });
   c.addEventListener("webglcontextlost", e => e.preventDefault()); c.addEventListener("webglcontextrestored", () => { setup(); paint(); });
 }
-function wake() { if (gl && !running && !$("v-city").hidden && !document.hidden) { running = true; frame.last = 0; requestAnimationFrame(frame); } }
+function wake() { if (gl && !running && !away()) { running = true; frame.last = 0; requestAnimationFrame(frame); } }
 
 export function city(options) {
   const first = !opt; opt = options;

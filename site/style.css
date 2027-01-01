@@ -7,8 +7,8 @@
 @font-face{font-family:Anuphan;font-weight:100 700;font-display:swap;src:url(fonts/anuphan-thai-wght-normal.woff2);unicode-range:U+E01-E5B,U+200C-200D,U+25CC}
 
 /* Night city. Price is the sky, news is the lit windows, so yellow always means news. */
-:root{--show:"Big Shoulders","Noto Thai",sans-serif;--top:3.6rem;--tabs:0px;--chart:21.5rem;--line:4rem;--side:clamp(1rem,2.6vw,2.5rem)}
-[data-theme=night]{color-scheme:dark;--sky1:#060d22;--sky2:#0e2450;--sky3:#2f72a6;--ground:#0a1531;--raise:#15264f;--edge:#2a3d6e;--ink:#ecf2fc;--dim:#a6b8d8;--tower:#0a1531;--pane:#22376a;--lamp:#ffcf56;--beam:255,207,86;--up:#45d3ac;--down:#ff808a;--w0:#18284f;--w1:#4d4632;--w2:#7f6b35;--w3:#b6923c;--w4:#e7b948;--w5:#ffe38f}
+:root{--show:"Big Shoulders","Noto Thai",sans-serif;--top:3.6rem;--tabs:0px;--chart:clamp(17rem,42svh,21.5rem);--line:clamp(2.6rem,7svh,4rem);--side:clamp(1rem,2.6vw,2.5rem)}
+[data-theme=night]{color-scheme:dark;--sky1:#060d22;--sky2:#0e2450;--sky3:#2a6798;--ground:#0a1531;--raise:#15264f;--edge:#2a3d6e;--ink:#ecf2fc;--dim:#a6b8d8;--tower:#0a1531;--pane:#22376a;--lamp:#ffcf56;--beam:255,207,86;--up:#45d3ac;--down:#ff808a;--w0:#18284f;--w1:#4d4632;--w2:#7f6b35;--w3:#b6923c;--w4:#e7b948;--w5:#ffe38f}
 [data-theme=day]{color-scheme:light;--sky1:#86bdea;--sky2:#bcdcf5;--sky3:#e9f4fc;--ground:#f8fbfe;--raise:#e5eef8;--edge:#c6d5e7;--ink:#0e1f3f;--dim:#475c7d;--tower:#28497e;--pane:#47699f;--lamp:#ffc933;--beam:255,176,0;--up:#067a5d;--down:#c02740;--w0:#e2ebf5;--w1:#ffe7a3;--w2:#fbce55;--w3:#eba81a;--w4:#c27e00;--w5:#835200}
 
 *{box-sizing:border-box}
@@ -17,7 +17,7 @@ body{margin:0;color:var(--ink);font:400 1rem/1.55 Anuphan,system-ui,sans-serif;o
 [hidden]{display:none!important}
 h1,h2,h3,#flag,#day,.logo,#peek b{font-family:var(--show);font-stretch:62.5%}
 h1,h2,h3{margin:0;line-height:1.05;text-wrap:balance}
-h1{font-size:clamp(2.45rem,4vw,3.7rem);font-weight:800}
+h1{font-size:clamp(2.3rem,4vw,3.7rem);font-weight:800}
 h2{font-size:2.1rem;font-weight:700}
 h3{font-size:1.5rem;font-weight:700}
 :lang(th) :is(h1,h2,h3){line-height:1.3}
@@ -34,6 +34,7 @@ svg{width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:1.8;st
 
 /* top bar, and a bottom bar on phones */
 .top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:.5rem;height:var(--top);padding-inline:var(--side);background:var(--sky1)}
+[data-theme=day] .top{--dim:#22365a}
 .logo{display:flex;align-items:center;gap:.5rem;font-size:1.65rem;font-weight:800;text-decoration:none;white-space:nowrap}
 .logo svg{width:2.1rem;height:2.1rem;stroke:none}
 .logo .ray{fill:rgba(var(--beam),.55)}.logo .tw{fill:var(--ink)}.logo .lit{fill:var(--sky1)}
@@ -41,7 +42,7 @@ svg{width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:1.8;st
 .tool{display:grid;place-items:center;min-width:2.75rem;height:2.75rem;border-radius:4px;font-weight:600}
 .tool:hover,nav a:hover{background:color-mix(in srgb,var(--ink) 12%,transparent)}
 [data-theme=night] .moon,[data-theme=day] .sun{display:none}
-.search{position:relative;flex:1;min-width:0;max-width:27rem}
+.search{position:relative;flex:1;min-width:0;max-width:27rem;margin-right:auto}
 #q{width:100%;height:2.75rem;padding:0 .9rem;background:color-mix(in srgb,var(--ink) 11%,transparent);border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:4px}
 #q::placeholder{color:var(--dim);opacity:1}
 #list{position:absolute;inset:100% 0 auto;margin-top:.35rem;min-width:min(19rem,82vw);padding:.3rem;background:var(--ground);border:1px solid var(--edge);border-radius:4px;max-height:min(24rem,60svh);overflow:auto;box-shadow:0 1.2rem 3rem rgba(0,0,0,.35)}
@@ -136,13 +137,13 @@ iframe{color-scheme:light} /* a dark page would paint white behind see-through b
 .legend i{width:.8rem;height:1.05rem;border-radius:1px;background:var(--w1)}
 .legend i:nth-of-type(2){background:var(--w2)}.legend i:nth-of-type(3){background:var(--w3)}.legend i:nth-of-type(4){background:var(--w4)}.legend i:nth-of-type(5){background:var(--w5)}
 .legend span:first-child{margin-right:.35rem}.legend span:last-child{margin-left:.35rem}
-#bigdays button{display:grid;grid-template-columns:6.8rem minmax(0,1fr);gap:.1rem .9rem;width:100%;padding:.75rem 0;text-align:left;border-bottom:1px solid var(--edge)}
+#bigdays button{display:grid;grid-template:auto 1fr/6.8rem minmax(0,1fr);align-items:start;gap:.1rem .9rem;width:100%;padding:.75rem 0;text-align:left;border-bottom:1px solid var(--edge)}
 #bigdays button:hover{background:var(--raise)}
 #bigdays b{font:700 1.45rem/1.1 var(--show);font-stretch:62.5%}
 #bigdays small{grid-column:1;color:var(--dim);font-size:.88rem}
 #bigdays span{grid-area:1/2/3/3;line-height:1.4;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 #tabs{margin:1rem 0 .6rem}
-#facts{height:30rem}#facts[data-kind=numbers]{height:42rem}
+#facts{height:30rem}
 #street{display:flex;gap:4px;align-items:flex-end;height:13rem;margin:1.2rem 0 1rem;border-bottom:2px solid var(--edge)}
 #street li{flex:1;min-width:0;height:100%}
 #street a{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-decoration:none;text-align:center;font-size:.85rem;color:var(--dim)}
@@ -207,13 +208,18 @@ footer p{margin:.3rem 0;max-width:75ch}
   #clock{order:2;margin-top:1.2rem}
   .rest{order:3}
 }
-@media (min-width:40rem){.split{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}#facade{gap:4px 3px}#facade button{height:1.5rem}}
+@media (max-width:39.99rem){
+  #heat{height:min(56svh,30rem);min-height:20rem} /* room beside it to scroll: a finger on the map moves the map */
+  #street a{font-size:.8rem}
+}
+@media (min-width:40rem){#facts[data-kind=numbers]{height:45rem}.acts{top:38px}.split{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}#facade{gap:4px 3px}#facade button{height:1.5rem}}
 @media (min-width:62rem){
+  #facts[data-kind=profile]{height:24rem}
   :root{--top:4rem;--chart:clamp(21rem,55svh,33rem);--line:5.5rem}
   .logo span{display:block}
   .search{margin-inline:1rem auto}
   nav{position:static;height:auto;padding:0;background:none;border:0;gap:.15rem}
-  nav a{display:block;padding:.55rem .85rem;font-size:1rem;border-radius:4px}
+  nav a{display:block;white-space:nowrap;padding:.55rem .85rem;font-size:1rem;border-radius:4px}
   nav svg{display:none}
   nav a[aria-current]{box-shadow:inset 0 -2px var(--ink);border-radius:0}
   .home{grid-template-columns:minmax(0,1fr) 25rem;grid-template-rows:auto auto 1fr;column-gap:2rem}

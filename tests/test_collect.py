@@ -82,6 +82,24 @@ class T(unittest.TestCase):
             finally:
                 collect.DATA = old
 
+    def test_pulse_has_the_last_30_days(self):
+        with tempfile.TemporaryDirectory() as d:
+            old, collect.DATA = collect.DATA, pathlib.Path(d)
+            try:
+                for day, n in [(dt.date(2026, 12, 30), 2), (dt.date(2026, 12, 28), 1), (dt.date(2026, 11, 1), 1)]:
+                    collect.save(day, {"tesla": [{"t": f"Tesla story {i} of {day}", "u": f"https://a.com/{i}", "s": "a.com", "at": "0900", "n": 400} for i in range(n)]})
+                collect.write_index()
+                pulse = json.loads((collect.DATA / "pulse.json").read_text())
+                self.assertEqual((pulse["last"], list(pulse["n"])), ("2026-12-30", ["tesla"]))
+                self.assertEqual(pulse["n"]["tesla"], [0] * 27 + [1, 0, 2])
+            finally:
+                collect.DATA = old
+
+    def test_company_ids_are_not_parts_of_the_page(self):
+        # the address ends in #id, so the browser would jump to a part with the same id
+        parts = set(re.findall(r'id="([^"]+)"', (pathlib.Path(collect.__file__).parent / "site/index.html").read_text()))
+        self.assertEqual(parts & {c["id"] for c in collect.load_companies()} | parts & {"city", "market", "saved"}, set())
+
 
 if __name__ == "__main__":
     unittest.main()
