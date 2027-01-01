@@ -68,10 +68,10 @@ function rangeButtons() {
 
 /* The TradingView box does not say what was clicked. These functions work out the
    time from the market's trading days and where the graph is inside the box. */
-function makeBars(rows, r, cal, now) {
+function makeBars(rows, r, cal, now, since = "") {
   const all = rows.map(([d, o, c]) => ({ d, t: Date.parse(d), open: Date.parse(d) + o * MIN, close: Date.parse(d) + c * MIN }));
   const late = cal === "XBOM"; // this market's newest day shows up a day late
-  const seen = all.filter(s => late ? s.close + DAY < now : s.open + 20 * MIN < now);
+  const seen = all.filter(s => s.d >= since && (late ? s.close + DAY < now : s.open + 20 * MIN < now));
   const conf = RANGES[r], last = seen[seen.length - 1];
   if (!last) return [];
   if (r === "1d") {
@@ -205,7 +205,7 @@ async function choose(s) {
 /* draw everything for the company and range; keep time t if it is inside */
 function start(t) {
   if (range === "1d" && DAILY.includes(company.cal)) range = "5d";
-  bars = makeBars(sessions, range, company.cal, Date.now());
+  bars = makeBars(sessions, range, company.cal, Date.now(), company.since);
   rangeButtons(); chart(); place(); strip();
   const first = bars[0], last = bars[bars.length - 1];
   if (first && t >= first.t - DAY && t <= last.t + DAY) return pickBar(nearest(t));
@@ -239,7 +239,10 @@ const flat = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase
 function suggest() {
   if (!index) return;
   const q = flat($("q").value.trim());
-  let found = index.companies.filter(c => flat(`${c.name} ${c.symbol}`).includes(q));
+  const code = c => c.symbol.split(":")[1].toLowerCase(), grade = c => (code(c) === q ? 0 : flat(c.name).startsWith(q) ? 1 : code(c).startsWith(q) ? 2 : 3);
+  let found = index.companies.filter(c => flat(`${c.name} ${code(c)}`).includes(q));
+  if (q) found.sort((a, b) => grade(a) - grade(b));
+  found = found.slice(0, 40);
   const none = !found.length;
   if (none) found = index.companies.slice(0, 5);
   options = found; active = none || !q ? -1 : 0;

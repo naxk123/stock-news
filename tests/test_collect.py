@@ -1,4 +1,4 @@
-import datetime as dt, json, pathlib, sys, tempfile, unittest
+import datetime as dt, json, pathlib, re, sys, tempfile, unittest
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
 import collect
 
@@ -41,6 +41,24 @@ class T(unittest.TestCase):
     def test_every_company_matches_a_plain_headline(self):
         for n, want in {"Reliance Industries": "reliance", "Shopee": "sea", "Tata Consultancy": "tcs", "General Motors": "gm", "Volkswagen": "volkswagen", "Grab Holdings": "grab"}.items():
             self.assertEqual(ids(row(f"{n} shares rise 3% after earnings"))[0][0], want)
+
+    def test_fast_finder_same_as_checking_all(self):
+        cs = collect.load_companies()
+        names = [c["name"] for c in cs] + ["Nestlé", "McDonald’s", "Levi's", "AT&T", "3M", "Moody's", "Jack Daniel's", "Dr. Reddy", "O’Reilly Automotive", "Lowe's"]
+        titles = [f % n for n in names for f in ("%s shares jump 5%%", "Why %s stock fell", "%s's CEO speaks", "Deal for %s, sources say")]
+        fast = collect.Finder(cs)
+        for t in titles:
+            self.assertEqual([c["id"] for c in fast.find(t)], [c["id"] for c in cs if c["re"].search(t)], t)
+
+    def test_every_company_is_found_by_its_name(self):
+        cs = collect.load_companies()
+        lost = []
+        for c in cs:
+            n = c["name"].split(" (")[0]
+            if not any(c["re"].search(f"{x}{e}") for x in (n, *re.findall(r"\((.*?)\)", c["name"])) for e in (" shares jump", " stock falls", " Inc", " Corp", "")):
+                lost.append((c["id"], c["match"]))
+        self.assertEqual(lost, [])
+        self.assertEqual(len({c["id"] for c in cs}), len(cs))
 
     def test_pick_removes_copies(self):
         i = lambda t, s, u: {"t": t, "u": u, "s": s, "at": "0900", "n": 3}

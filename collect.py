@@ -18,7 +18,7 @@ MONEY = re.compile(r"\b(shares?|stocks?|aktie\w*|acciones|a[cç][oõ]es|earnings
                    r"forecast|guidance|analysts?|upgrade[sd]?|downgrade[sd]?|price target|merger|acqui\w+|deal|stake|lawsuit|sues?|sued|fined?|antitrust|probe|"
                    r"recall\w*|tariffs?|layoffs?|cuts?|billion|bn|ceo|chips?|plant|factory|strike|ipo|bid)\b", re.I)
 NOISE = re.compile(r"\b(best deals?|deals? (on|under|of)|discount|coupon|cupom|gift cards?|% off|how to (watch|use|get)|review|hands[- ]on|wallpaper|"
-                   r"horoscope|recipe|giveaway|promo\w*|buoni|earbuds?|headphones|\$\d+ off|days sale|end sale|class action|deadline|"
+                   r"horoscope|stocking stuffers?|gifts? for|job at|recipe|giveaway|promo\w*|buoni|earbuds?|headphones|\$\d+ off|days sale|end sale|class action|deadline|"
                    r"law (firm|offices?)|llp|lead plaintiff|levi & korsinsky|counsel|(investors?|shareholders?) of lead|investors? (alert|notice)|securities (lawsuit|fraud)|shareholder alert|black friday|for sale|tv shows?|movies? to|crash(es)? (on|into)|obituar\w+|near me|"
                    r"(purchases?|purchased|sells?|sold|buys?|acquires?|trims?|boosts?|position|stake|holdings?).{0,40}\b(shares of|position in|holdings in|stake in))\b", re.I)
 
@@ -31,6 +31,45 @@ def load_companies():
         c["re"] = re.compile(r"(?<![\w-])(?:%s)(?![\w])" % p, re.I if p == p.lower() else 0)
         out.append(c)
     return out
+
+
+def first_words(pattern):
+    """First word of each choice in a pattern, or None when one is not a plain word."""
+    parts, depth, start, square = [], 0, 0, False
+    for i, ch in enumerate(pattern):
+        if pattern[i - 1:i] == "\\":
+            continue
+        square = ch == "[" or (square and ch != "]")
+        depth += 0 if square else (ch == "(") - (ch == ")")
+        if ch == "|" and not depth and not square:
+            parts.append(pattern[start:i])
+            start = i + 1
+    words = set()
+    for p in parts + [pattern[start:]]:
+        m = re.match(r"(?:\(\?<!.*?\))*([A-Za-z0-9]+)(?=$|[ '&/-](?![?*])|\(\?[=!]|\[['’])", p)
+        if not m:
+            return None
+        words.add(m[1].lower())
+    return words
+
+
+class Finder:
+    """Finds companies in a title. Looks only at those whose first word is there, so hundreds are fast."""
+
+    def __init__(self, companies):
+        self.order = {c["id"]: n for n, c in enumerate(companies)}
+        self.by_word, self.always = collections.defaultdict(list), []
+        for c in companies:
+            words = first_words(c["match"])
+            if words is None:
+                self.always.append(c)
+            for w in words or ():
+                self.by_word[w].append(c)
+
+    def find(self, title):
+        near = {c["id"]: c for w in set(re.findall(r"[a-z0-9]+", title.lower())) for c in self.by_word.get(w, ())}
+        near.update((c["id"], c) for c in self.always)
+        return sorted((c for c in near.values() if c["re"].search(title)), key=lambda c: self.order[c["id"]])
 
 
 def score(title, themes, strict):
@@ -51,15 +90,13 @@ def clean(raw):
 
 def parse(text, companies):
     """Yield (company id, item) for each matching article row."""
-    maybe = re.compile("|".join("(?:%s)" % c["match"] for c in companies), re.I)
+    finder = Finder(companies)
     for line in text.splitlines():
         m = TITLE.search(line)
         if not m:
             continue
         title = clean(m[1])
-        if not maybe.search(title):
-            continue
-        hits = [c for c in companies if c["re"].search(title)]
+        hits = finder.find(title)
         if not hits or len(title) < 15:
             continue
         f = line.split("\t")
@@ -112,18 +149,18 @@ def fetch(name):
     return None
 
 
-def work(name):
+def work(name, ids):
     text = fetch(name)
-    return None if text is None else list(parse(text, load_companies()))
+    return None if text is None else list(parse(text, [c for c in load_companies() if c["id"] in ids]))
 
 
-def collect_day(day, every, pool):
+def collect_day(day, every, pool, ids):
     now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
     start = dt.datetime.combine(day, dt.time())
     slots = [start + dt.timedelta(minutes=m) for m in range(0, 1440, every)]
     names = [f"{s:%Y%m%d%H%M%S}{k}.gkg.csv.zip" for s in slots if s < now for k in ("", ".translation")]
     found, failed = collections.defaultdict(list), 0
-    for r in pool.map(work, names):
+    for r in pool.map(work, names, [ids] * len(names)):
         if r is None:
             failed += 1
             continue
@@ -163,31 +200,59 @@ def write_index():
     for p in DATA.glob("*/*.json"):
         if days and p.stem < (dt.date.fromisoformat(days[-1]) - dt.timedelta(days=KEEP_DAYS)).isoformat()[:7]:
             p.unlink()
-    keep = ("id", "name", "symbol", "country", "axis", "cal")
+    keep = ("id", "name", "symbol", "country", "axis", "cal", "since")
     write(DATA / "index.json", {
         "updated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "first": days[0] if days else None, "last": days[-1] if days else None,
         "companies": [{k: c[k] for k in keep if k in c} for c in companies]})
 
 
+def without_old_news(before):
+    """Companies added lately: no headline from before that day."""
+    return {c["id"] for c in load_companies() if min(read(DATA / f"{c['id']}.json"), default="9") >= before}
+
+
+def merge(folders):
+    for src in map(pathlib.Path, folders):
+        for c in load_companies():
+            counts = DATA / f"{c['id']}.json"
+            n, more = read(counts), read(src / f"{c['id']}.json")
+            write(counts, {d: max(n.get(d, 0), more.get(d, 0)) for d in n | more})
+            for p in sorted((src / c["id"]).glob("*.json")):
+                a, b = read(DATA / c["id"] / p.name), read(p)
+                write(DATA / c["id"] / p.name, {d: pick(a.get(d, []) + b.get(d, [])) for d in a | b})
+
+
 def main():
+    global DATA
     a = argparse.ArgumentParser()
     a.add_argument("--days", type=int, default=2)
     a.add_argument("--until", type=dt.date.fromisoformat, default=dt.datetime.now(dt.timezone.utc).date())
     a.add_argument("--every", type=int, default=15)
     a.add_argument("--jobs", type=int, default=6)
+    a.add_argument("--new", metavar="DIR", help="only companies without old news; write to DIR")
+    a.add_argument("--merge", nargs="+", metavar="DIR", help="only add these folders to site/data")
     o = a.parse_args()
+    if o.merge:
+        merge(o.merge)
+        return write_index()
+    ids = {c["id"] for c in load_companies()}
+    if o.new:
+        ids = without_old_news((dt.date.today() - dt.timedelta(days=60)).isoformat())
+        DATA = pathlib.Path(o.new)
+        print(len(ids), "companies", flush=True)
     bad = 0
     with cf.ProcessPoolExecutor(o.jobs) as pool:
         for n in range(o.days - 1, -1, -1):
             day = o.until - dt.timedelta(days=n)
             t = time.time()
-            found, failed, total = collect_day(day, o.every, pool)
+            found, failed, total = collect_day(day, o.every, pool, ids)
             print(day, f"files {total - failed}/{total}, matches {sum(map(len, found.values()))}, {time.time() - t:.0f}s", flush=True)
             if failed > total / 2:
                 bad += 1
                 continue
             save(day, found)
-    write_index()
+    if not o.new:
+        write_index()
     sys.exit(1 if bad else 0)
 
 

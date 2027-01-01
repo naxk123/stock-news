@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_run: # publish again after older news came in
+    workflows: [Add older news for new companies]
+    types: [completed]
 permissions:
   contents: write
   pages: write
@@ -14,22 +17,21 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main # so a re-run starts from the newest saved news
+          ref: main
+      - uses: actions/checkout@v7 # the news lives on its own branch, with no history, so the repository stays small
+        with:
+          ref: data
+          path: site/data
       - run: python3 -m unittest tests.test_collect
       - run: python3 collect.py --days 2 --jobs 4
-      - name: Save news
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/data
-          git diff --cached --quiet || (git commit -m "Update news" && git push)
+      - run: sh save.sh
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
