@@ -7,6 +7,13 @@ const RANGES = {
   "1m": { step: "1D", near: DAY, months: 1 }, "6m": { step: "1D", near: 2 * DAY, months: 6 }, "12m": { step: "1D", near: 3 * DAY, months: 12 },
 };
 const DAILY = ["XBOM", "XSHG"]; // TradingView has no prices within the day for these markets
+// After US hours, TradingView draws only the 5 minute points that had a trade. How many of the 48, seen on 2026-12-31; 8 for all others.
+const LATE = {
+  48: "palantir micron amazon meta intel alphabet tesla broadcom netflix nvidia amd apple robinhood strategy marvell-technology oracle tsmc ionq iren nebius coreweave circle rocketlab spacex anthropic archer-aviation sandisk",
+  28: "microsoft coinbase sofi supermicro qualcomm rigetti-computing lucid arm pfizer boeing ast-spacemobile cerebras oklo nuscale-power crowdstrike dell western-digital nike figma salesforce cisco cocacola",
+  16: "nio alibaba d-wave-quantum mara-holdings gamestop trump-media hims-hers novo lilly unitedhealth uber shopify snowflake reddit bofa ford amc adobe chevron vistra baidu gev jpmorgan visa berkshire costco",
+};
+const late = id => +(Object.keys(LATE).find(n => LATE[n].split(" ").includes(id)) || 8);
 const VIEWS = ["city", "market", "saved"];
 const HERE = location.origin + location.pathname;
 const $ = id => document.getElementById(id);
@@ -54,15 +61,16 @@ function chart() {
 /* ---------- time on the graph ----------
    The TradingView box does not say what was clicked. These functions work out the
    time from the market's trading days and where the graph is inside the box. */
-function makeBars(rows, r, cal, now, since = "") {
+function makeBars(rows, r, cal, now, since = "", extra = 48) {
   const all = rows.map(([d, o, c]) => ({ d, t: Date.parse(d), open: Date.parse(d) + o * MIN, close: Date.parse(d) + c * MIN }));
   const late = cal === "XBOM"; // this market's newest day shows up a day late
   const seen = all.filter(s => s.d >= since && (late ? s.close + DAY < now : s.open + 20 * MIN < now));
   const conf = RANGES[r], last = seen[seen.length - 1];
   if (!last) return [];
   if (r === "1d") {
-    const us = cal === "XNYS", end = Math.max(last.open + 10 * MIN, Math.min(now - 15 * MIN, last.close + (us ? 4 * HOUR : 0)));
-    return Array.from({ length: Math.ceil((end - last.open) / (5 * MIN)) }, (_, i) => ({ t: last.open + i * 5 * MIN }));
+    const end = Math.max(last.open + 10 * MIN, Math.min(now - 15 * MIN, last.close)), part = cal === "XNYS" ? Math.max(0, Math.min(1, (now - 15 * MIN - last.close) / (4 * HOUR))) : 0;
+    const open = Array.from({ length: Math.ceil((end - last.open) / (5 * MIN)) }, (_, i) => ({ t: last.open + i * 5 * MIN }));
+    return [...open, ...Array.from({ length: Math.round(extra * part) }, (_, i) => ({ t: last.close + Math.floor(i * 48 / extra) * 5 * MIN }))];
   }
   let days;
   if (conf.last) days = seen.slice(-conf.last - (late ? 1 : 0));
@@ -73,7 +81,7 @@ function makeBars(rows, r, cal, now, since = "") {
 const plot = { w: 0, top: 0 };
 function place() {
   const stage = $("stage"), w = stage.clientWidth, line = $("skyline").clientHeight;
-  plot.top = w < 500 ? 144 : 116; plot.w = w - (company.axis || 64);
+  plot.top = w < 500 ? 144 : 116; plot.w = w - (company.axis || 64) - 5; // the line stops 5 px before the prices
   const h = stage.clientHeight - plot.top, strip = h - line - 46;
   $("skyline").style.width = $("hit").style.width = `${plot.w}px`;
   // the gap at the left keeps TradingView's logo and link free to press
@@ -133,7 +141,7 @@ function listNews() {
     return b;
   }));
   const some = found.filter(i => about(i, topic));
-  $("news").replaceChildren(...(some.length ? some.slice(0, limit).map(i => {
+  $("lines").replaceChildren(...(some.length ? some.slice(0, limit).map(i => {
     const li = el("li"), small = el("small"), up = TOPICS.up.test(i.t), down = TOPICS.down.test(i.t);
     if (up !== down) { const m = el("i", up ? "up" : "down", up ? "▲" : "▼"); m.setAttribute("aria-hidden", "true"); li.append(m); }
     small.append(`${i.s}, ${date(i.when, CLOCK)}`);
@@ -160,7 +168,7 @@ async function choose(s) {
   history.replaceState(null, "", `#${company.id}/${iso(s.at)}/${range}`); $("home").href = $("nav").firstElementChild.href = location.hash;
   aim(); draw(); markDay();
   const big = date(s.at, inDay ? CLOCK : { dateStyle: "long" });
-  $("day").textContent = big; $("panel").classList.add("wait");
+  $("day").textContent = big; $("panel").classList.add("wait"); $("panel").scrollTop = 0;
   for (const [k, v] of Object.entries({ valuetext: big, valuemin: 0, valuemax: Math.max(0, bars.length - 1), valuenow: n ?? 0 })) $("hit").setAttribute(`aria-${k}`, v);
   let all = [], from, to;
   try {
@@ -177,7 +185,7 @@ async function choose(s) {
   $("span").textContent = t().sub(s.graph ? t().span(date(from, edge), date(to, edge)) + (inDay ? " UTC" : "") : t().one(date(s.at, SHORT)), total && t().count(total));
   $("panel").classList.remove("wait"); listNews();
 }
-function fail() { found = []; $("panel").classList.remove("wait"); $("topics").replaceChildren(); $("span").textContent = ""; $("more").hidden = true; $("news").replaceChildren(el("li", "", t().nodata)); }
+function fail() { found = []; $("panel").classList.remove("wait"); $("topics").replaceChildren(); $("span").textContent = ""; $("more").hidden = true; $("lines").replaceChildren(el("li", "", t().nodata)); }
 
 /* ---------- the searchlight and the skyline ---------- */
 const put = (e, x) => { e.style.transform = `translateX(${x}px)`; };
@@ -326,9 +334,9 @@ function markDay() {
 }
 function goDay(day) {
   const at = Date.parse(day) + DAY / 2, has = bs => bs.length && at >= bs[0].t - 3 * DAY;
-  if (!bars[0]?.day || !has(bars)) range = ["1m", "6m", "12m"].find(r => has(makeBars(sessions, r, company.cal, Date.now(), company.since))) || "12m";
+  if (!bars[0]?.day || !has(bars)) range = ["1m", "6m", "12m"].find(r => has(makeBars(sessions, r, company.cal, Date.now(), company.since, late(company.id)))) || "12m";
   stop(); start(); choose({ at, from: Date.parse(day), to: Date.parse(day) + DAY - 1 });
-  $("v-news").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth" });
+  if (getComputedStyle($("panel")).position !== "sticky") scrollTo({ top: 0, behavior: calm.matches ? "auto" : "smooth" }); // on wide screens the news is already beside it
 }
 $("year").onclick = e => { const b = e.target.closest("[data-day]"); if (b) goDay(b.dataset.day); };
 $("facade").onkeydown = e => {
@@ -341,7 +349,9 @@ $("facade").onkeydown = e => {
 let fact = "profile";
 function facts() {
   $("h-about").textContent = t().about(company.name);
-  $("tabs").replaceChildren(...Object.entries(t().tabs).map(([k, name]) => { const b = el("button", "", name); b.type = "button"; b.setAttribute("aria-pressed", k === fact); b.onclick = () => { fact = k; facts(); }; return b; }));
+  const plain = /^~(FX|OANDA|FOREXCOM|TVC|CAPITALCOM|CRYPTO|BITSTAMP|BINANCE|COINBASE)/.test(company.id); // money and coins are not companies
+  if (plain) fact = "gauge";
+  $("tabs").replaceChildren(...Object.entries(t().tabs).filter(([k]) => !plain || k === "gauge").map(([k, name]) => { const b = el("button", "", name); b.type = "button"; b.setAttribute("aria-pressed", k === fact); b.onclick = () => { fact = k; facts(); }; return b; }));
   $("factnote").textContent = fact === "gauge" ? t().gaugenote : "";
   $("facts").dataset.kind = fact;
   soon($("about"), () => tv($("facts"), { profile: "symbol-profile", numbers: "financials", gauge: "technical-analysis" }[fact], { symbol: company.symbol, displayMode: fact === "gauge" ? "single" : "adaptive", interval: "1D", showIntervalTabs: true }));
@@ -352,8 +362,9 @@ function soon(e, f) { watch.unobserve(e); waiting.set(e, f); watch.observe(e); }
 
 /* ---------- busiest companies ---------- */
 const week = (c, n = 7) => (pulse?.n[c.id] || []).slice(-n).reduce((a, b) => a + b, 0);
+const busiest = n => (pulse ? index.companies.map(c => [c, week(c)]).sort((a, b) => b[1] - a[1]).slice(0, n).filter(x => x[1]) : []);
 function busy() {
-  const top = pulse ? index.companies.map(c => [c, week(c)]).sort((a, b) => b[1] - a[1]).slice(0, matchMedia("(max-width:40rem)").matches ? 8 : 14).filter(x => x[1]) : [];
+  const top = busiest(matchMedia("(max-width:40rem)").matches ? 8 : 14);
   $("busy").hidden = !top.length;
   $("street").replaceChildren(...top.map(([c, n]) => {
     const li = el("li"), a = el("a", "", n.toLocaleString("en")), bar = el("i");
@@ -382,7 +393,7 @@ function clock() {
 /* draw everything for the company and range; keep time ms if it is inside */
 async function start(ms) {
   if (range === "1d" && DAILY.includes(company.cal)) range = "5d";
-  bars = makeBars(sessions, range, company.cal, Date.now(), company.since);
+  bars = makeBars(sessions, range, company.cal, Date.now(), company.since, late(company.id));
   rangeButtons(); chart(); place(); clock();
   const ready = build(), mine = company, r = range, first = bars[0], last = bars[bars.length - 1];
   if (ms === undefined) return;
@@ -394,9 +405,9 @@ async function start(ms) {
   pickBar(i);
 }
 function dress() { // parts that depend on the company
-  const any = !!company.any;
+  const any = !!company.any; $("v-news").classList.toggle("any", any);
   document.title = `${company.name}: ${t().tab}`;
-  for (const id of ["year", "span", "topics", "news", "cause", "play", "back", "next", "hit", "skyline"]) $(id).hidden = any;
+  for (const id of ["year", "span", "topics", "lines", "cause", "play", "back", "next", "hit", "skyline"]) $(id).hidden = any;
   $("stories").hidden = !any; saveButton(); facts();
 }
 async function open(id, day, r) {
@@ -428,7 +439,7 @@ $("share").onclick = async () => {
   const data = { title: document.title, url: location.href };
   try { if (navigator.share && matchMedia("(pointer:coarse)").matches) return await navigator.share(data); await navigator.clipboard.writeText(data.url); toast(t().copied); } catch {}
 };
-function toast(words) { $("toast").textContent = words; $("toast").hidden = false; clearTimeout(toast.id); toast.id = setTimeout(() => { $("toast").hidden = true; }, 2200); }
+function toast(words) { $("notice").textContent = words; $("notice").hidden = false; clearTimeout(toast.id); toast.id = setTimeout(() => { $("notice").hidden = true; }, 2200); }
 
 /* ---------- other pages ---------- */
 const made = {};
@@ -443,6 +454,7 @@ const PAGES = {
   saved() {
     const list = saved.map(id => (id.startsWith("~") ? { id, symbol: id.slice(1), name: id.slice(1).split(":").pop() } : find(id))).filter(Boolean);
     $("h-saved").textContent = t().nav.saved; $("savedhow").textContent = list.length ? t().savedhow : t().empty;
+    $("offer").replaceChildren(...(list.length ? [] : busiest(8).map(([c]) => { const b = el("button", "", c.name); b.type = "button"; b.onclick = () => { flip(c.id); PAGES.saved(); }; return b; })));
     $("cards").replaceChildren(...list.map(c => {
       const li = el("li"), head = el("header"), h = el("h2"), a = el("a", "", c.name), b = el("button"), box = el("div"), p = el("p", "", "…");
       a.href = `#${c.id}`; h.append(a); b.type = "button"; b.title = t().remove(c.name); b.setAttribute("aria-label", b.title); b.append($("save").firstElementChild.cloneNode(true));

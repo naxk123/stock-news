@@ -61,8 +61,8 @@
     <section class="panel" id="panel" aria-labelledby="day">
       <div class="when"><h2 id="day" aria-live="polite"></h2><button type="button" id="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" id="next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
       <p class="note" id="span"></p>
-      <div id="topics" role="group"></div>
-      <ol id="news"></ol>
+      <div id="topics" class="chips" role="group"></div>
+      <ol id="lines"></ol>
       <button type="button" id="more" class="wide" data-t="more" hidden></button>
       <p class="note" id="cause" data-t="cause"></p>
       <div id="stories" hidden></div>
@@ -92,7 +92,7 @@
 
   <section class="cityview" id="v-city" aria-labelledby="h-city" hidden>
     <div class="scene">
-      <canvas id="city" role="img"></canvas>
+      <canvas id="town" role="img"></canvas>
       <div id="names" aria-hidden="true"></div>
       <div class="words"><h1 id="h-city" data-t="city"></h1><p data-t="cityhow"></p></div>
       <div id="card" role="status" hidden></div>
@@ -118,6 +118,7 @@
   <section class="plain" id="v-saved" aria-labelledby="h-saved" hidden>
     <h1 id="h-saved"></h1>
     <p class="note" id="savedhow"></p>
+    <div id="offer" class="chips"></div>
     <ul id="cards"></ul>
   </section>
 </main>
@@ -125,7 +126,7 @@
   <p data-t="credit"></p>
   <p id="updated"></p>
 </footer>
-<p id="toast" role="status" hidden></p>
+<p id="notice" role="status" hidden></p>
 <noscript>This page needs JavaScript.</noscript>
 </body>
 </html>
