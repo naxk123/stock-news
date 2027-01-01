@@ -2,6 +2,7 @@
 
 site/data/<id>.json          {day: number of headlines}
 site/data/<id>/<month>.json  {day: [headlines]}
+site/data/pulse.json         number of headlines of every company on the last 30 days
 
 Usage: python collect.py [--days N] [--until YYYY-MM-DD] [--every MINUTES]
 A day already saved is kept and merged, so running again is safe.
@@ -200,6 +201,9 @@ def write_index():
     for p in DATA.glob("*/*.json"):
         if days and p.stem < (dt.date.fromisoformat(days[-1]) - dt.timedelta(days=KEEP_DAYS)).isoformat()[:7]:
             p.unlink()
+    last = [(dt.date.fromisoformat(days[-1]) - dt.timedelta(days=n)).isoformat() for n in range(29, -1, -1)] if days else []
+    counts = {c["id"]: read(DATA / f"{c['id']}.json") for c in companies}
+    write(DATA / "pulse.json", {"last": days[-1] if days else None, "n": {i: [n.get(d, 0) for d in last] for i, n in counts.items() if any(d in n for d in last)}})
     keep = ("id", "name", "symbol", "country", "axis", "cal", "since")
     write(DATA / "index.json", {
         "updated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "first": days[0] if days else None, "last": days[-1] if days else None,
