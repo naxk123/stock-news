@@ -84,10 +84,17 @@ function place() {
   plot.top = w < 500 ? 144 : 116; plot.w = w - (company.axis || 64) - 5; // the line stops 5 px before the prices
   const h = stage.clientHeight - plot.top, strip = h - line - 46;
   $("skyline").style.width = $("hit").style.width = `${plot.w}px`;
-  // the gap at the left keeps TradingView's logo and link free to press
-  Object.assign($("hit").style, { top: `${plot.top}px`, height: `${h}px`, clipPath: `polygon(0 0,100% 0,100% 100%,0 100%,0 ${strip + 46}px,48px ${strip + 46}px,48px ${strip}px,0 ${strip}px)` });
+  plot.strip = strip;
+  Object.assign($("hit").style, { top: `${plot.top}px`, height: `${h}px` }); gap();
   $("beam").style.top = $("ghost").style.top = `${plot.top - 4}px`;
   $("flag").style.top = `${plot.top - 28}px`;
+}
+// The clear layer has a gap at the left that keeps TradingView's logo and link free to press,
+// and one at the pointer: there TradingView's own graph feels the mouse and shows its price.
+function gap(i = -1, least = 2) {
+  const b = plot.strip, wide = Math.max(least, plot.w / bars.length) / 2, x = bars[i] ? middle(i) : 0;
+  plot.gap = bars[i] ? [x - wide, x + wide] : null;
+  $("hit").style.clipPath = `polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 ${b + 46}px,48px ${b + 46}px,48px ${b}px,0 ${b}px,0 0${plot.gap ? `,${x - wide}px 0,${x + wide}px 0,${x + wide}px ${b}px,${x - wide}px ${b}px,${x - wide}px 0,0 0` : ""})`;
 }
 const barAt = x => Math.min(bars.length - 1, Math.max(0, Math.floor(x / plot.w * bars.length)));
 const middle = i => (i + .5) / bars.length * plot.w;
@@ -212,24 +219,35 @@ function peek(i, item, big) {
   p.children[0].textContent = big || label(b); p.children[1].textContent = big ? "" : t().count(cols[i] || 0); p.children[2].textContent = top ? top.t : "";
   const x = middle(i), w = p.offsetWidth, full = $("stage").clientWidth;
   put($("ghost"), x);
-  p.style.transform = `translate(${Math.max(8, Math.min(full - w - 8, x > full / 2 ? x - w - 14 : x + 14))}px,${plot.top + 8}px)`;
+  // TradingView's price box opens at the right of the line (at the left near the end), so the card takes the other side
+  const room = big ? 14 : 110, left = x - w - (x > plot.w - 100 ? room : 14);
+  p.style.transform = `translate(${Math.max(8, Math.min(full - w - 8, left >= 8 ? left : x + room))}px,${plot.top + 8}px)`;
 }
 let wanted;
 function hover(e) {
   const i = barAt(e.clientX - $("hit").getBoundingClientRect().left); if (!bars.length) return;
-  peek(i); hot = i; draw();
+  if (hot !== i) { peek(i); hot = i; draw(); if (!drag) gap(i); }
   // fetch that month's headlines once the pointer rests, then show the best one
   clearTimeout(wanted);
   wanted = setTimeout(() => { const [a, b] = slot(i); between(a, b).then(() => hot === i && !film && peek(i)).catch(() => {}); }, 120);
   return i;
 }
-let hot = -1, drag = false;
-const leave = () => { clearTimeout(wanted); hot = -1; if (!film) peek(-1); draw(); };
+let hot = -1, drag = false, tapped = false;
+const leave = () => { clearTimeout(wanted); hot = -1; gap(); if (!film) peek(-1); draw(); };
 $("hit").onpointerdown = e => { if (e.pointerType !== "mouse") { stop(); drag = true; } };
 $("hit").onpointermove = e => { if (!film && (drag || e.pointerType === "mouse")) { const i = hover(e); if (drag) aim(i, false); } };
-$("hit").onpointerup = e => { if (drag) { drag = false; const i = barAt(e.clientX - $("hit").getBoundingClientRect().left); leave(); pickBar(i); } };
+$("hit").onpointerup = e => { if (drag) { drag = false; const i = barAt(e.clientX - $("hit").getBoundingClientRect().left); leave(); pickBar(i); gap(i, 48); if (!tapped) { tapped = true; toast(t().again); } } };
 $("hit").onpointercancel = () => { drag = false; leave(); aim(); };
-$("hit").onpointerleave = leave;
+// into the gap is not away from the graph
+const inGap = e => { const r = $("hit").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return !!plot.gap && x >= plot.gap[0] - 1 && x <= plot.gap[1] + 1 && y >= -1 && y <= plot.strip + 1; };
+$("hit").onpointerleave = e => { if (e.pointerType === "mouse" && !inGap(e)) leave(); };
+addEventListener("pointerover", e => { if (hot >= 0 && !drag && e.pointerType === "mouse" && !e.target.closest("#hit,#chart")) leave(); });
+// a click in the gap goes to TradingView; the page only sees its focus move there
+addEventListener("blur", () => setTimeout(() => {
+  const f = document.activeElement;
+  if (hot < 0 || f?.tagName !== "IFRAME" || !$("chart").contains(f)) return;
+  f.blur(); focus(); stop(); pickBar(hot);
+}));
 $("hit").onclick = e => { if (e.pointerType === "mouse" || !e.pointerType) { stop(); pickBar(barAt(e.clientX - $("hit").getBoundingClientRect().left)); } };
 const step = n => { stop(); if (bars.length) pickBar(Math.max(0, Math.min(bars.length - 1, (sel ? nearest(sel.at) : bars.length) + n))); };
 $("hit").onkeydown = e => { const n = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageUp: 5, PageDown: -5, Home: -1e4, End: 1e4 }[e.key]; if (n) { e.preventDefault(); step(n); } };
@@ -358,9 +376,10 @@ function facts() {
   const plain = /^~(FX|OANDA|FOREXCOM|TVC|CAPITALCOM|CRYPTO|BITSTAMP|BINANCE|COINBASE)/.test(company.id); // money and coins are not companies
   if (plain) fact = "gauge";
   $("tabs").replaceChildren(...Object.entries(t().tabs).filter(([k]) => !plain || k === "gauge").map(([k, name]) => { const b = el("button", "", name); b.type = "button"; b.setAttribute("aria-pressed", k === fact); b.onclick = () => { fact = k; facts(); }; return b; }));
-  $("factnote").textContent = fact === "gauge" ? t().gaugenote : "";
+  $("factnote").textContent = fact === "gauge" ? t().gaugenote : fact === "numbers" && $("facts").clientWidth < 500 ? t().swipe : "";
+  $("meaning").replaceChildren(...(fact === "numbers" ? t().meaning : []).flatMap(([k, v]) => [el("dt", "", k), el("dd", "", v)]));
   $("facts").dataset.kind = fact;
-  soon($("about"), () => tv($("facts"), { profile: "symbol-profile", numbers: "financials", gauge: "technical-analysis" }[fact], { symbol: company.symbol, displayMode: fact === "gauge" ? "single" : $("facts").clientWidth > 600 ? "regular" : "adaptive", interval: "1D", showIntervalTabs: true }));
+  soon($("about"), () => tv($("facts"), { profile: "symbol-profile", numbers: "symbol-info", gauge: "technical-analysis" }[fact], { symbol: company.symbol, displayMode: "single", interval: "1D", showIntervalTabs: true }));
 }
 // run when the part comes near the screen, so a phone does not load what nobody sees
 const waiting = new Map(), watch = new IntersectionObserver(list => { for (const e of list) if (e.isIntersecting && waiting.has(e.target)) { const f = waiting.get(e.target); waiting.delete(e.target); watch.unobserve(e.target); f(); } }, { rootMargin: "300px" });

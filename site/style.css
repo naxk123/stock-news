@@ -144,6 +144,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #bigdays span{grid-area:1/2/3/3;line-height:1.4;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 #tabs{margin:1rem 0 .6rem}
 #facts{height:30rem}
+#facts[data-kind=numbers]{height:17.5rem}
+#meaning{display:grid;gap:.15rem 2rem;margin:1.2rem 0 0;max-width:60rem}
+#meaning:empty{display:none}
+#meaning dt{font-weight:600;font-size:1.1rem}#meaning dd{margin:0 0 .8rem;color:var(--dim)}
 #street{display:flex;gap:4px;align-items:flex-end;height:13rem;margin:1.2rem 0 1rem;border-bottom:2px solid var(--edge)}
 #street li{flex:1;min-width:0;height:100%}
 #street a{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-decoration:none;text-align:center;font-size:.85rem;color:var(--dim)}
@@ -212,7 +216,7 @@ footer p{margin:.3rem 0;max-width:75ch}
   #heat{height:min(56svh,30rem);min-height:20rem} /* room beside it to scroll: a finger on the map moves the map */
   #street a{font-size:.8rem}
 }
-@media (min-width:40rem){#facts[data-kind=numbers]{height:45rem}.acts{top:38px}.split{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}#facade{gap:4px 3px}#facade button{height:1.5rem}}
+@media (min-width:40rem){#facts[data-kind=numbers]{height:18.5rem}#facts[data-kind=numbers]>div{width:80%!important;height:80%!important;transform:scale(1.25);transform-origin:0 0}#meaning{grid-template-columns:max-content 1fr}.acts{top:38px}.split{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}#facade{gap:4px 3px}#facade button{height:1.5rem}}
 @media (min-width:62rem){
   #facts[data-kind=profile]{height:24rem}
   :root{--top:4rem;--chart:clamp(21rem,55svh,33rem);--line:5.5rem}
