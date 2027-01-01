@@ -207,8 +207,8 @@ def write_index():
 
 
 def without_old_news(before):
-    """Companies added lately: no headline from before that day."""
-    return {c["id"] for c in load_companies() if min(read(DATA / f"{c['id']}.json"), default="9") >= before}
+    """Companies with almost no headlines from before that day: added lately, or with a mended `match`."""
+    return {c["id"] for c in load_companies() if sum(d < before for d in read(DATA / f"{c['id']}.json")) < 10}
 
 
 def merge(folders):
