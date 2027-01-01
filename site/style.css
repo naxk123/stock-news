@@ -86,7 +86,7 @@ iframe{color-scheme:light} /* a dark page would paint white behind see-through b
 .seg button{flex:1 1 auto;min-height:2.6rem;min-width:2.75rem;padding:0 .8rem;border-radius:3px;white-space:nowrap}
 .seg button:not([aria-pressed=true]):hover{background:color-mix(in srgb,var(--ink) 10%,transparent)}
 .seg [aria-pressed=true]{background:var(--ink);color:var(--ground);font-weight:600}
-.seg :disabled{opacity:.45;cursor:not-allowed}
+button:disabled{opacity:.45;cursor:not-allowed}
 #ranges{width:100%;margin-top:.7rem;background:color-mix(in srgb,var(--sky1) 55%,transparent)}
 .acts{position:absolute;top:46px;right:.5rem;display:flex;gap:.35rem}
 .acts button{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-width:2.6rem;min-height:2.6rem;border-radius:4px;background:color-mix(in srgb,var(--ink) 14%,transparent);font-weight:600;white-space:nowrap}

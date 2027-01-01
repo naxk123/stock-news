@@ -151,8 +151,13 @@ function listNews() {
     }
     li.append(headline(i), small);
     return li;
-  }) : [el("li", "", t().none)]));
+  }) : [nothing()]));
   $("more").hidden = some.length <= limit;
+}
+function nothing() { // say so, and lead to the closest day that has news
+  const far = d => Math.abs(Date.parse(d) + DAY / 2 - sel.at), day = Object.keys(counts).sort((a, b) => far(a) - far(b))[0], li = el("li", "", t().none), box = el("div", "chips");
+  if (day) { const b = el("button", "", t().nearest(date(day, { dateStyle: "long" }))); b.type = "button"; b.onclick = () => goDay(day); box.append(b); li.append(box); }
+  return li;
 }
 $("more").onclick = () => { limit += 2 * SHOWN; listNews(); };
 
@@ -271,6 +276,7 @@ async function build() {
     if (mine !== company || r !== range) return;
     cols = bars.map((_, i) => { const [a, b] = slot(i); return all.filter(x => x.when >= a && x.when <= b).length; });
   }
+  $("play").disabled = !cols.some(Boolean); // nothing to show
   grow();
 }
 function stars() {
